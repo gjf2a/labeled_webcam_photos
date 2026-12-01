@@ -65,7 +65,6 @@ fn runner(robot_name: &str, gallery: LabeledPhotoGallery) -> anyhow::Result<()> 
     let r = running.clone();
     std::thread::spawn(move || image_handler(gallery, publisher, photo_request, r));
     smol::block_on(async {
-        //smol::spawn(image_handler(gallery, publisher, photo_request)).detach();
         smol::spawn(sub_boxed).detach();
         while running.load() {
             node.spin_once(std::time::Duration::from_millis(PERIOD));
