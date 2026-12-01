@@ -34,7 +34,6 @@ fn curses_loop(robot_name: &str) -> anyhow::Result<()> {
             eprintln!("Couldn't start groundline thread: {e}");
         }
     });
-    
 
     let window = initscr();
     window.keypad(true);

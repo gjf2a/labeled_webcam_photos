@@ -14,7 +14,8 @@ fn main() -> anyhow::Result<()> {
 
     let project = args[0].as_str();
     let label = args[1].as_str();
-    let mut photos = LabeledPhotoGallery::with_labels(project, vec![label.to_string()].iter().cloned())?;
+    let mut photos =
+        LabeledPhotoGallery::with_labels(project, vec![label.to_string()].iter().cloned())?;
     let mut camera = Camera::new(
         CameraIndex::Index(0),
         RequestedFormat::new::<LumaFormat>(RequestedFormatType::AbsoluteHighestFrameRate),

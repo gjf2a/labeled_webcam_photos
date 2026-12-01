@@ -62,8 +62,10 @@ fn runner(robot_name: &str, gallery: LabeledPhotoGallery) -> anyhow::Result<()> 
     let r = running.clone();
     ctrlc::set_handler(move || r.store(false))?;
 
+    let r = running.clone();
+    std::thread::spawn(move || image_handler(gallery, publisher, photo_request, r));
     smol::block_on(async {
-        smol::spawn(image_handler(gallery, publisher, photo_request)).detach();
+        //smol::spawn(image_handler(gallery, publisher, photo_request)).detach();
         smol::spawn(sub_boxed).detach();
         while running.load() {
             node.spin_once(std::time::Duration::from_millis(PERIOD));
@@ -72,7 +74,12 @@ fn runner(robot_name: &str, gallery: LabeledPhotoGallery) -> anyhow::Result<()> 
     Ok(())
 }
 
-async fn image_handler(mut gallery: LabeledPhotoGallery, publisher: Publisher<Ros2String>, photo_request: Arc<AtomicCell<Option<PhotoRequest>>>) {
+fn image_handler(
+    mut gallery: LabeledPhotoGallery,
+    publisher: Publisher<Ros2String>,
+    photo_request: Arc<AtomicCell<Option<PhotoRequest>>>,
+    running: Arc<AtomicCell<bool>>,
+) {
     let mut camera = Camera::new(
         CameraIndex::Index(0),
         RequestedFormat::new::<LumaFormat>(RequestedFormatType::AbsoluteHighestFrameRate),
@@ -81,7 +88,7 @@ async fn image_handler(mut gallery: LabeledPhotoGallery, publisher: Publisher<Ro
 
     camera.open_stream().unwrap();
 
-    loop {
+    while running.load() {
         let frame = camera.frame().unwrap();
         let img = frame.decode_image::<RgbFormat>().unwrap();
         match photo_request.swap(None) {
@@ -96,7 +103,10 @@ async fn image_handler(mut gallery: LabeledPhotoGallery, publisher: Publisher<Ro
             Some(request) => {
                 println!("About to save snapshot with label {}", request.label);
                 if let Err(e) = gallery.record_photo(&request.label, &img) {
-                    eprintln!("Error {e} trying to record photo with label {}", request.label);
+                    eprintln!(
+                        "Error {e} trying to record photo with label {}",
+                        request.label
+                    );
                 }
             }
         }

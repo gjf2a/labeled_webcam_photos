@@ -62,7 +62,10 @@ impl LabeledPhotoGallery {
         }
         distances.sort_by(|(d1, _), (d2, _)| d1.partial_cmp(d2).unwrap());
         if distances.len() < K {
-            panic!("Only {} examples are available, but K is set to {K}", distances.len());
+            panic!(
+                "Only {} examples are available, but K is set to {K}",
+                distances.len()
+            );
         }
         mode(distances[..K].iter().map(|(_, k)| k)).unwrap()
     }
