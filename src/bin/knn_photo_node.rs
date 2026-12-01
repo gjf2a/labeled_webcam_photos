@@ -1,3 +1,5 @@
+use fixedstr::fstr;
+use futures::StreamExt;
 use nokhwa::{
     Camera,
     pixel_format::{LumaFormat, RgbFormat},
@@ -10,6 +12,12 @@ use labeled_webcam_photos::LabeledPhotoGallery;
 use r2r::{Context, Node, Publisher, QosProfile, std_msgs::msg::String as Ros2String};
 
 const PERIOD: u64 = 100;
+const FIXED_STR_SIZE: usize = 256;
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+struct PhotoRequest {
+    label: fstr<FIXED_STR_SIZE>,
+}
 
 fn main() {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
@@ -34,14 +42,26 @@ fn runner(robot_name: &str, gallery: LabeledPhotoGallery) -> anyhow::Result<()> 
     let mut node = Node::create(context, node_name.as_str(), "")?;
     let publisher =
         node.create_publisher::<Ros2String>(label_topic.as_str(), QosProfile::sensor_data())?;
-    println!("Publishing image label on topic {label_topic}.");
+    println!("Publishing image label on topic {label_topic}");
+
+    let snapshot_topic = format!("/{robot_name}_snapshot");
+    println!("Listening for snapshot requests on topic {snapshot_topic}");
+    let mut sub = node.subscribe::<Ros2String>(&snapshot_topic, QosProfile::sensor_data())?;
+    let photo_request = Arc::new(AtomicCell::new(None));
+    let pr = photo_request.clone();
+    let sub_boxed = Box::pin(async move {
+        while let Some(msg) = sub.next().await {
+            pr.swap(Some(PhotoRequest { label: fstr::make(&msg.data) }));
+        }
+    });
 
     let running = Arc::new(AtomicCell::new(true));
     let r = running.clone();
     ctrlc::set_handler(move || r.store(false))?;
 
     smol::block_on(async {
-        smol::spawn(image_handler(gallery, publisher)).detach();
+        smol::spawn(image_handler(gallery, publisher, photo_request)).detach();
+        smol::spawn(sub_boxed).detach();
         while running.load() {
             node.spin_once(std::time::Duration::from_millis(PERIOD));
         }
@@ -49,7 +69,7 @@ fn runner(robot_name: &str, gallery: LabeledPhotoGallery) -> anyhow::Result<()> 
     Ok(())
 }
 
-async fn image_handler(gallery: LabeledPhotoGallery, publisher: Publisher<Ros2String>) {
+async fn image_handler(mut gallery: LabeledPhotoGallery, publisher: Publisher<Ros2String>, photo_request: Arc<AtomicCell<Option<PhotoRequest>>>) {
     let mut camera = Camera::new(
         CameraIndex::Index(0),
         RequestedFormat::new::<LumaFormat>(RequestedFormatType::AbsoluteHighestFrameRate),
@@ -61,11 +81,20 @@ async fn image_handler(gallery: LabeledPhotoGallery, publisher: Publisher<Ros2St
     loop {
         let frame = camera.frame().unwrap();
         let img = frame.decode_image::<RgbFormat>().unwrap();
-        let msg = Ros2String {
-            data: gallery.label_for(&img),
-        };
-        if let Err(e) = publisher.publish(&msg) {
-            eprintln!("Error publishing {msg:?}: {e}");
+        match photo_request.swap(None) {
+            None => {
+                let msg = Ros2String {
+                    data: gallery.label_for(&img),
+                };
+                if let Err(e) = publisher.publish(&msg) {
+                    eprintln!("Error publishing {msg:?}: {e}");
+                }
+            }
+            Some(request) => {
+                if let Err(e) = gallery.record_photo(&request.label, &img) {
+                    eprintln!("Error {e} trying to record photo with label {}", request.label);
+                }
+            }
         }
     }
 }

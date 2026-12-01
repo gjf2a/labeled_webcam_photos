@@ -112,17 +112,18 @@ impl LabeledPhotoGallery {
     }
 
     pub fn record_photo(&mut self, label: &str, img: &RgbImage) -> anyhow::Result<()> {
-        if self.label2photos.contains_key(label) {
-            self.label2photos.get_mut(label).unwrap().push(img.clone());
-            let label_dir = self.label_dir_path(label)?;
-            let file_count = fs::read_dir(label_dir.as_path())?.count();
-            let filename = format!("photo_{}.png", file_count + 1);
-            let file_path = label_dir.join(filename);
-            img.save(file_path)?;
-            Ok(())
-        } else {
-            Err(anyhow!("{label} is undefined"))
+        if !self.label2photos.contains_key(label) {
+            let dir = self.label_dir_path(label)?;
+            Self::create_dir_if_needed(&dir)?;
+            self.label2photos.insert(label.to_string(), vec![]);
         }
+        self.label2photos.get_mut(label).unwrap().push(img.clone());
+        let label_dir = self.label_dir_path(label)?;
+        let file_count = fs::read_dir(label_dir.as_path())?.count();
+        let filename = format!("photo_{}.png", file_count + 1);
+        let file_path = label_dir.join(filename);
+        img.save(file_path)?;
+        Ok(())
     }
 
     pub fn all_labels(&self) -> Vec<String> {
