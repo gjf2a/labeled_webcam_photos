@@ -51,7 +51,9 @@ fn runner(robot_name: &str, gallery: LabeledPhotoGallery) -> anyhow::Result<()> 
     let pr = photo_request.clone();
     let sub_boxed = Box::pin(async move {
         while let Some(msg) = sub.next().await {
-            pr.swap(Some(PhotoRequest { label: fstr::make(&msg.data) }));
+            let label = fstr::make(&msg.data);
+            println!("Received request for snapshot with label {label}");
+            pr.swap(Some(PhotoRequest { label }));
         }
     });
 
@@ -91,6 +93,7 @@ async fn image_handler(mut gallery: LabeledPhotoGallery, publisher: Publisher<Ro
                 }
             }
             Some(request) => {
+                println!("About to save snapshot with label {}", request.label);
                 if let Err(e) = gallery.record_photo(&request.label, &img) {
                     eprintln!("Error {e} trying to record photo with label {}", request.label);
                 }
