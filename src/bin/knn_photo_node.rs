@@ -50,6 +50,7 @@ fn runner(robot_name: &str, gallery: LabeledPhotoGallery) -> anyhow::Result<()> 
     let photo_request = Arc::new(AtomicCell::new(None));
     let pr = photo_request.clone();
     let sub_boxed = Box::pin(async move {
+        println!("Subscriber is running");
         while let Some(msg) = sub.next().await {
             let label = fstr::make(&msg.data);
             println!("Received request for snapshot with label {label}");
