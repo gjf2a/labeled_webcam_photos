@@ -125,20 +125,9 @@ impl LabeledPhotoGallery {
         }
         self.label2photos.get_mut(label).unwrap().push(img.clone());
         let label_dir = self.label_dir_path(label)?;
-        let mut file_numbers: Vec<usize> = fs::read_dir(&label_dir)?
-            .filter_map(Result::ok)
-            .filter_map(|entry| entry.file_name().into_string().ok())
-            .filter_map(|name| {
-                name.split(|c| c == '_' || c == '.')
-                    .skip(1)
-                    .next()?
-                    .parse::<usize>()
-                    .ok()
-            })
-            .collect();
-        file_numbers.sort();
-        let highest = file_numbers.last().copied().unwrap_or(0);
-        println!("{file_numbers:?}");
+        let photo_numbers = photo_number_list_from(&label_dir)?;
+        let highest = photo_numbers.last().copied().unwrap_or(0);
+        println!("{photo_numbers:?}");
         let filename = format!("photo_{}.png", highest + 1);
         println!("filename: {filename}");
         let file_path = label_dir.join(filename);
@@ -156,6 +145,22 @@ impl LabeledPhotoGallery {
     pub fn make_menu(&self) -> Menu {
         Menu::from_choices(self.all_labels())
     }
+}
+
+pub fn photo_number_list_from(label_dir: &PathBuf) -> anyhow::Result<Vec<usize>> {
+    let mut photo_numbers: Vec<usize> = fs::read_dir(&label_dir)?
+        .filter_map(Result::ok)
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter_map(|name| {
+            name.split(|c| c == '_' || c == '.')
+                .skip(1)
+                .next()?
+                .parse::<usize>()
+                .ok()
+        })
+        .collect();
+    photo_numbers.sort();
+    Ok(photo_numbers)
 }
 
 // From https://www.perplexity.ai/search/use-the-rust-image-crate-to-fi-RelkEa9VQjOTA7TKiF.yCA
