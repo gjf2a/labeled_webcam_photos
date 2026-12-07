@@ -126,15 +126,15 @@ impl LabeledPhotoGallery {
         self.label2photos.get_mut(label).unwrap().push(img.clone());
         let label_dir = self.label_dir_path(label)?;
         let file_numbers: Vec<usize> = fs::read_dir(&label_dir)?
-        .filter_map(Result::ok)
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter_map(|name| {
-            name.split(|c| c == '_' || c == '.')
-                .next()?
-                .parse::<usize>()
-                .ok()
-        })
-        .collect();        
+            .filter_map(Result::ok)
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter_map(|name| {
+                name.split(|c| c == '_' || c == '.')
+                    .next()?
+                    .parse::<usize>()
+                    .ok()
+            })
+            .collect();
         let highest = file_numbers.last().copied().unwrap_or(0);
         //let file_count = fs::read_dir(label_dir.as_path())?.count();
         let filename = format!("photo_{}.png", highest + 1);
