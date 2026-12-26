@@ -46,7 +46,9 @@ impl<X: Example> DecisionTree<X> {
     }
 
     pub fn num_correct(&self, data: &Vec<(X, String)>) -> usize {
-        data.iter().filter(|(ex, label)| &self.classify(ex) == label).count()
+        data.iter()
+            .filter(|(ex, label)| &self.classify(ex) == label)
+            .count()
     }
 
     pub fn train(data: &Vec<(X, String)>) -> Self {
@@ -169,56 +171,54 @@ fn feature_values<X: Example>(
 mod tests {
     use std::collections::HashMap;
 
-use crate::decision_tree::{DecisionTree, Example};
+    use crate::decision_tree::{DecisionTree, Example};
 
-    struct Simple1<const SIZE: usize> {
-        values: [bool; SIZE],
-    }
-
-    impl<const SIZE: usize> Simple1<SIZE> {
-        fn new(values: [bool; SIZE]) -> Self {
-            Self {values}
-        }
-    }
-
-    impl<const SIZE: usize> Example for Simple1<SIZE> {
+    impl<const SIZE: usize> Example for [bool; SIZE] {
         type Feature = usize;
-    
+
         type FeatureValue = bool;
-    
+
         fn feature_values(&self) -> Vec<(Self::Feature, Self::FeatureValue)> {
-            self.values.iter().copied().enumerate().collect()
+            self.iter().copied().enumerate().collect()
         }
-    
+
         fn feature_test(&self, testee: &Self::Feature, baseline: &Self::FeatureValue) -> bool {
-            &self.values[*testee] == baseline
+            &self[*testee] == baseline
         }
     }
 
     #[test]
     fn test1() {
-        let data = [([true, true], "a"), ([true, false], "b"), ([false, true], "b"), ([false, false], "a")].iter().map(|(x, l)| (Simple1::new(*x), l.to_string())).collect::<Vec<_>>();
+        let data = [
+            ([true, true], "a"),
+            ([true, false], "b"),
+            ([false, true], "b"),
+            ([false, false], "a"),
+        ]
+        .iter()
+        .map(|(x, l)| (*x, l.to_string()))
+        .collect::<Vec<_>>();
         let tree = DecisionTree::train(&data);
         assert_eq!(tree.num_correct(&data), data.len());
     }
-    
+
     struct Simple2 {
-        feature2value: HashMap<usize,bool>
+        feature2value: HashMap<usize, bool>,
     }
 
     impl Example for Simple2 {
         type Feature = usize;
-    
+
         type FeatureValue = bool;
-    
+
         fn feature_values(&self) -> Vec<(Self::Feature, Self::FeatureValue)> {
             self.feature2value.iter().map(|(a, b)| (*a, *b)).collect()
         }
-    
+
         fn feature_test(&self, testee: &Self::Feature, baseline: &Self::FeatureValue) -> bool {
-            self.feature2value.get(testee).map_or(false, |v| v == baseline)
+            self.feature2value
+                .get(testee)
+                .map_or(false, |v| v == baseline)
         }
     }
-
-
 }
