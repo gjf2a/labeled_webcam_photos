@@ -16,14 +16,20 @@ pub trait Example {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(bound(serialize = "X::Feature: Serialize, X::FeatureValue: Serialize"))]
+#[serde(bound(
+    serialize = "X::Feature: Serialize, X::FeatureValue: Serialize",
+    deserialize = "X::Feature: DeserializeOwned, X::FeatureValue: DeserializeOwned"
+))]
 enum TreeNode<X: Example> {
     Leaf(String),
     Interior(X::Feature, X::FeatureValue, usize, usize),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(bound(serialize = "X::Feature: Serialize, X::FeatureValue: Serialize"))]
+#[serde(bound(
+    serialize = "X::Feature: Serialize, X::FeatureValue: Serialize",
+    deserialize = "X::Feature: DeserializeOwned, X::FeatureValue: DeserializeOwned"
+))]
 pub struct DecisionTree<X: Example> {
     nodes: Vec<TreeNode<X>>,
     root: usize,
