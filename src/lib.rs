@@ -263,7 +263,7 @@ impl Menu {
         img: &GrayImage,
         taken: bool,
         highlighter: F,
-    ) {
+    ) -> ImageTerminalTransform {
         let header_size = header.lines().count();
         terminal.clear();
         for (row, line) in header.lines().enumerate() {
@@ -278,7 +278,7 @@ impl Menu {
         }
 
         let (height, width) = terminal.get_max_yx();
-        let wh = ImageTerminalScaling {
+        let wh = ImageTerminalTransform {
             img_width: img.width(),
             img_height: img.height(),
             term_width: width,
@@ -292,8 +292,7 @@ impl Menu {
         }
         for (row, row_pixels) in resized.rows().enumerate() {
             for (col, pixel) in row_pixels.enumerate() {
-                let (hc, hr) = wh.image_coords_from(col, row);
-                let c = highlighter(hc, hr).unwrap_or(gray2char(pixel.0[0]));
+                let c = highlighter(col as u32, row as u32).unwrap_or(gray2char(pixel.0[0]));
                 terminal.mvaddch(
                     (row + header_size + self.choices.len()) as i32,
                     col as i32,
@@ -303,19 +302,20 @@ impl Menu {
         }
         terminal.attroff(A_REVERSE);
         terminal.refresh();
+        wh
     }
 }
 
 const ENCODINGS: [char; 10] = [' ', '.', ':', ';', '!', '?', '+', '*', '@', '#'];
 
-pub struct ImageTerminalScaling {
+pub struct ImageTerminalTransform {
     pub img_width: u32,
     pub img_height: u32,
     pub term_width: i32,
     pub term_height: i32,
 }
 
-impl ImageTerminalScaling {
+impl ImageTerminalTransform {
     pub fn target_terminal_width_height(&self) -> (u32, u32) {
         let term_height = self.term_height as u32;
         let term_width = self.term_width as u32;
@@ -330,6 +330,13 @@ impl ImageTerminalScaling {
         (
             (term_col as u32) * self.img_width / (self.term_width as u32),
             (term_row as u32) * self.img_height / (self.term_height as u32),
+        )
+    }
+
+    pub fn term_coords_from(&self, img_col: u32, img_row: u32) -> (u32, u32) {
+        (
+            img_col * (self.term_width as u32) / self.img_width,
+            img_row * (self.term_height as u32) / self.img_height,
         )
     }
 }

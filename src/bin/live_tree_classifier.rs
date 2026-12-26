@@ -1,12 +1,12 @@
 use image::RgbImage;
-use labeled_webcam_photos::{Menu, decision_tree::DecisionTree};
+use labeled_webcam_photos::{ImageTerminalTransform, Menu, decision_tree::DecisionTree};
 use nokhwa::{
     Camera,
     pixel_format::{LumaFormat, RgbFormat},
     utils::{CameraIndex, RequestedFormat, RequestedFormatType},
 };
 use pancurses::{Input, endwin, initscr, noecho};
-use std::time::Instant;
+use std::{collections::HashSet, time::Instant};
 
 fn main() -> anyhow::Result<()> {
     let filename = std::env::args().skip(1).next().ok_or(anyhow::anyhow!(
@@ -33,6 +33,7 @@ fn curses_loop(tree: DecisionTree<RgbImage>) -> anyhow::Result<()> {
 
     let start = Instant::now();
     let mut frames = 0;
+    let mut transform = None;
     loop {
         frames += 1;
         let fps = frames as f64 / start.elapsed().as_secs_f64();
@@ -41,19 +42,21 @@ fn curses_loop(tree: DecisionTree<RgbImage>) -> anyhow::Result<()> {
         let full_img = frame.decode_image::<RgbFormat>()?;
         let (label, trail) = tree.classification_trail(&full_img);
         let label = label.split('/').skip(1).next().unwrap();
+        let trail = transform.map_or(HashSet::new(), |transform: ImageTerminalTransform | trail.iter().map(|((x, y, _), _)| transform.term_coords_from(*x, *y)).collect::<HashSet<_>>());
         let curses_img = frame.decode_image::<LumaFormat>()?;
         let header = format!(
             "Tree category: {label}\nType `q` to exit\nimage width: {} height: {}\nterminal rows: {wrows} cols: {wcols}\n{fps:.2} fps;\n",
             curses_img.width(),
             curses_img.height()
         );
-        menu.show_in_terminal(&window, header.as_str(), &curses_img, false, |x, y| {
-            if (0..3).any(|c| trail.contains_key(&(x, y, c))) {
+        let t = menu.show_in_terminal(&window, header.as_str(), &curses_img, false, |x, y| {
+            if trail.contains(&(x, y)) {
                 Some(label.chars().next().unwrap().to_ascii_uppercase())
             } else {
                 None
             }
         });
+        transform = Some(t);
 
         if let Some(k) = window.getch() {
             if k == Input::Character('q') {
