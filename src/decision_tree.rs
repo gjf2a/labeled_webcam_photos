@@ -5,22 +5,25 @@ use std::{
 };
 
 use hash_histogram::HashHistogram;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 pub trait Example {
-    type Feature: Clone + Debug + Eq + PartialEq + Hash;
-    type FeatureValue: Clone + Debug + Eq + PartialEq + Hash;
+    type Feature: Clone + Debug + Eq + PartialEq + Hash + Serialize + DeserializeOwned;
+    type FeatureValue: Clone + Debug + Eq + PartialEq + Hash + Serialize + DeserializeOwned;
 
     fn feature_values(&self) -> Vec<(Self::Feature, Self::FeatureValue)>;
     fn feature_test(&self, testee: &Self::Feature, baseline: &Self::FeatureValue) -> bool;
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(bound(serialize = "X::Feature: Serialize, X::FeatureValue: Serialize"))]
 enum TreeNode<X: Example> {
     Leaf(String),
     Interior(X::Feature, X::FeatureValue, usize, usize),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(bound(serialize = "X::Feature: Serialize, X::FeatureValue: Serialize"))]
 pub struct DecisionTree<X: Example> {
     nodes: Vec<TreeNode<X>>,
     root: usize,

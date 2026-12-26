@@ -16,6 +16,8 @@ use imageproc::edges::canny;
 use pancurses::A_REVERSE;
 use pancurses::Window;
 
+use crate::decision_tree::{DecisionTree, Example};
+
 const K: usize = 5;
 
 pub const CANNY_RESIZE_WIDTH: u32 = 160;
@@ -146,6 +148,34 @@ impl LabeledPhotoGallery {
 
     pub fn make_menu(&self) -> Menu {
         Menu::from_choices(self.all_labels())
+    }
+
+    pub fn make_decision_tree(&self) -> DecisionTree<RgbImage> {
+        let mut data = vec![];
+        for (label, images) in self.label2photos.iter() {
+            for img in images {
+                data.push((img.clone(), label.clone()));
+            }
+        }
+        DecisionTree::train(&data)
+    }
+}
+
+impl Example for RgbImage {
+    type Feature = (u32, u32, usize);
+
+    type FeatureValue = u8;
+
+    fn feature_values(&self) -> Vec<(Self::Feature, Self::FeatureValue)> {
+        (0..self.width())
+            .zip(0..self.height())
+            .zip(0..3)
+            .map(|((x, y), c)| ((x, y, c as usize), self[(x, y)][c as usize]))
+            .collect()
+    }
+
+    fn feature_test(&self, testee: &Self::Feature, baseline: &Self::FeatureValue) -> bool {
+        self[(testee.0, testee.1)][testee.2] <= *baseline
     }
 }
 
