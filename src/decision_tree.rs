@@ -24,6 +24,7 @@ enum TreeNode<X: Example> {
 pub struct DecisionTree<X: Example> {
     nodes: Vec<TreeNode<X>>,
     root: usize,
+    leaves: HashMap<String, usize>,
 }
 
 impl<X: Example> DecisionTree<X> {
@@ -55,6 +56,7 @@ impl<X: Example> DecisionTree<X> {
         let mut result = Self {
             nodes: vec![],
             root: 0,
+            leaves: HashMap::new(),
         };
         result.root = result.build(data, (0..data.len()).collect());
         result
@@ -66,20 +68,29 @@ impl<X: Example> DecisionTree<X> {
         i
     }
 
+    fn add_leaf(&mut self, label: &str) -> usize {
+        match self.leaves.get(label) {
+            Some(i) => *i,
+            None => {
+                let result = self.add_node(TreeNode::Leaf(label.to_string()));
+                self.leaves.insert(label.to_string(), result);
+                result
+            }
+        }
+    }
+
     fn build(&mut self, data: &Vec<(X, String)>, indices: HashSet<usize>) -> usize {
         let label_counts = label_counts(data);
         match label_counts.len() {
             0 => panic!("No data!"),
-            1 => self.add_node(TreeNode::Leaf(
-                label_counts.iter().next().unwrap().0.clone(),
-            )),
+            1 => self.add_leaf(label_counts.iter().next().unwrap().0),
             _ => {
                 let parent_gini = label_counts.gini();
                 let best = SplitInfo::best_split(parent_gini, data, &indices);
                 if best.label_passing.total_count() == 0 {
-                    self.add_node(TreeNode::Leaf(best.label_failing.mode().unwrap()))
+                    self.add_leaf(&best.label_failing.mode().unwrap())
                 } else if best.label_failing.total_count() == 0 {
-                    self.add_node(TreeNode::Leaf(best.label_passing.mode().unwrap()))
+                    self.add_leaf(&best.label_passing.mode().unwrap())
                 } else {
                     let left = self.build(data, best.indices_passing);
                     let right = self.build(data, best.indices_failing);
@@ -198,5 +209,6 @@ mod tests {
         .collect::<Vec<_>>();
         let tree = DecisionTree::train(&data);
         assert_eq!(tree.num_correct(&data), data.len());
+        println!("{tree:?}");
     }
 }
