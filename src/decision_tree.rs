@@ -7,20 +7,20 @@ use std::{
 use hash_histogram::HashHistogram;
 
 pub trait Example {
-    type Feature: Clone + Eq + PartialEq + Hash + Debug;
-    type FeatureValue: Clone + Eq + PartialEq + Debug + Hash;
+    type Feature: Clone + Debug + Eq + PartialEq + Hash;
+    type FeatureValue: Clone + Debug + Eq + PartialEq + Hash;
 
     fn feature_values(&self) -> Vec<(Self::Feature, Self::FeatureValue)>;
     fn feature_test(&self, testee: &Self::Feature, baseline: &Self::FeatureValue) -> bool;
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 enum TreeNode<X: Example> {
     Leaf(String),
     Interior(X::Feature, X::FeatureValue, usize, usize),
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct DecisionTree<X: Example> {
     nodes: Vec<TreeNode<X>>,
     root: usize,
@@ -169,8 +169,6 @@ fn feature_values<X: Example>(
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
-
     use crate::decision_tree::{DecisionTree, Example};
 
     impl<const SIZE: usize> Example for [bool; SIZE] {
@@ -200,25 +198,5 @@ mod tests {
         .collect::<Vec<_>>();
         let tree = DecisionTree::train(&data);
         assert_eq!(tree.num_correct(&data), data.len());
-    }
-
-    struct Simple2 {
-        feature2value: HashMap<usize, bool>,
-    }
-
-    impl Example for Simple2 {
-        type Feature = usize;
-
-        type FeatureValue = bool;
-
-        fn feature_values(&self) -> Vec<(Self::Feature, Self::FeatureValue)> {
-            self.feature2value.iter().map(|(a, b)| (*a, *b)).collect()
-        }
-
-        fn feature_test(&self, testee: &Self::Feature, baseline: &Self::FeatureValue) -> bool {
-            self.feature2value
-                .get(testee)
-                .map_or(false, |v| v == baseline)
-        }
     }
 }
