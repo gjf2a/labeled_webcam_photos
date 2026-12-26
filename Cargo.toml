@@ -14,5 +14,5 @@ futures = "0.3"
 smol = "2"
 ctrlc = "3.4"
 crossbeam = "0.8"
-hash_histogram = "0.9.3"
+hash_histogram = "0.16.0"
 fixedstr = { version = "0.5.11", features = ["fstr"] }

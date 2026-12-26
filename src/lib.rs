@@ -1,3 +1,5 @@
+pub mod decision_tree;
+
 use std::{
     collections::HashMap,
     fs,
