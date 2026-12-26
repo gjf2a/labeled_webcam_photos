@@ -1,7 +1,9 @@
 use image::RgbImage;
 use labeled_webcam_photos::{Menu, decision_tree::DecisionTree};
 use nokhwa::{
-    Camera, pixel_format::{LumaFormat, RgbFormat}, utils::{CameraIndex, RequestedFormat, RequestedFormatType},
+    Camera,
+    pixel_format::{LumaFormat, RgbFormat},
+    utils::{CameraIndex, RequestedFormat, RequestedFormatType},
 };
 use pancurses::{Input, endwin, initscr, noecho};
 use std::time::Instant;
@@ -37,14 +39,21 @@ fn curses_loop(tree: DecisionTree<RgbImage>) -> anyhow::Result<()> {
         let (wrows, wcols) = window.get_max_yx();
         let frame = camera.frame()?;
         let full_img = frame.decode_image::<RgbFormat>()?;
-        let label = tree.classify(&full_img);
+        let (label, trail) = tree.classification_trail(&full_img);
+        let label = label.split('/').skip(1).next().unwrap();
         let curses_img = frame.decode_image::<LumaFormat>()?;
         let header = format!(
             "Tree category: {label}\nType `q` to exit\nimage width: {} height: {}\nterminal rows: {wrows} cols: {wcols}\n{fps:.2} fps;\n",
             curses_img.width(),
             curses_img.height()
         );
-        menu.show_in_terminal(&window, header.as_str(), &curses_img, false);
+        menu.show_in_terminal(&window, header.as_str(), &curses_img, false, |x, y| {
+            if (0..3).any(|c| trail.contains_key(&(x, y, c))) {
+                Some(label.chars().next().unwrap().to_ascii_uppercase())
+            } else {
+                None
+            }
+        });
 
         if let Some(k) = window.getch() {
             if k == Input::Character('q') {

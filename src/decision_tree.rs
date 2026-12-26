@@ -42,10 +42,13 @@ impl<X: Example> DecisionTree<X> {
         self.classify_help(example, self.root)
     }
 
-    pub fn classification_trail(&self, example: &X) -> Vec<(X::Feature, X::FeatureValue)> {
-        let mut trail = vec![];
-        self.trail_help(example, self.root, &mut trail);
-        trail
+    pub fn classification_trail(
+        &self,
+        example: &X,
+    ) -> (String, HashMap<X::Feature, X::FeatureValue>) {
+        let mut trail = HashMap::new();
+        let label = self.trail_help(example, self.root, &mut trail);
+        (label, trail)
     }
 
     fn classify_help(&self, example: &X, node: usize) -> String {
@@ -62,17 +65,22 @@ impl<X: Example> DecisionTree<X> {
         }
     }
 
-    fn trail_help(&self, example: &X, node: usize, trail: &mut Vec<(X::Feature, X::FeatureValue)>) {
+    fn trail_help(
+        &self,
+        example: &X,
+        node: usize,
+        trail: &mut HashMap<X::Feature, X::FeatureValue>,
+    ) -> String {
         match &self.nodes[node] {
-            TreeNode::Leaf(_) => {}
+            TreeNode::Leaf(label) => label.clone(),
             TreeNode::Interior(f, v, left, right) => {
-                trail.push((f.clone(), example.value_of(f)));
+                trail.insert(f.clone(), example.value_of(f));
                 let node = if example.feature_test(f, v) {
                     *left
                 } else {
                     *right
                 };
-                self.trail_help(example, node, trail);
+                self.trail_help(example, node, trail)
             }
         }
     }
@@ -225,7 +233,7 @@ mod tests {
         fn feature_test(&self, testee: &Self::Feature, baseline: &Self::FeatureValue) -> bool {
             &self[*testee] == baseline
         }
-        
+
         fn value_of(&self, feature: &Self::Feature) -> Self::FeatureValue {
             self[*feature]
         }
@@ -237,7 +245,8 @@ mod tests {
             ([true, false], "b"),
             ([false, true], "b"),
             ([false, false], "a"),
-        ].iter()
+        ]
+        .iter()
         .map(|(x, l)| (*x, l.to_string()))
         .collect()
     }
