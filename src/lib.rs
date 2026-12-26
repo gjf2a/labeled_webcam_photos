@@ -175,7 +175,11 @@ impl Example for RgbImage {
     }
 
     fn feature_test(&self, testee: &Self::Feature, baseline: &Self::FeatureValue) -> bool {
-        self[(testee.0, testee.1)][testee.2] <= *baseline
+        self.value_of(testee) <= *baseline
+    }
+    
+    fn value_of(&self, feature: &Self::Feature) -> Self::FeatureValue {
+        self[(feature.0, feature.1)][feature.2]
     }
 }
 

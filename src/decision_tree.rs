@@ -11,6 +11,7 @@ pub trait Example {
     type Feature: Clone + Debug + Eq + PartialEq + Hash + Serialize + DeserializeOwned;
     type FeatureValue: Clone + Debug + Eq + PartialEq + Hash + Serialize + DeserializeOwned;
 
+    fn value_of(&self, feature: &Self::Feature) -> Self::FeatureValue;
     fn feature_values(&self) -> Vec<(Self::Feature, Self::FeatureValue)>;
     fn feature_test(&self, testee: &Self::Feature, baseline: &Self::FeatureValue) -> bool;
 }
@@ -41,6 +42,12 @@ impl<X: Example> DecisionTree<X> {
         self.classify_help(example, self.root)
     }
 
+    pub fn classification_trail(&self, example: &X) -> Vec<(X::Feature, X::FeatureValue)> {
+        let mut trail = vec![];
+        self.trail_help(example, self.root, &mut trail);
+        trail
+    }
+
     fn classify_help(&self, example: &X, node: usize) -> String {
         match &self.nodes[node] {
             TreeNode::Leaf(label) => label.clone(),
@@ -52,6 +59,21 @@ impl<X: Example> DecisionTree<X> {
                     *right
                 },
             ),
+        }
+    }
+
+    fn trail_help(&self, example: &X, node: usize, trail: &mut Vec<(X::Feature, X::FeatureValue)>) {
+        match &self.nodes[node] {
+            TreeNode::Leaf(_) => {}
+            TreeNode::Interior(f, v, left, right) => {
+                trail.push((f.clone(), example.value_of(f)));
+                let node = if example.feature_test(f, v) {
+                    *left
+                } else {
+                    *right
+                };
+                self.trail_help(example, node, trail);
+            }
         }
     }
 
@@ -203,21 +225,38 @@ mod tests {
         fn feature_test(&self, testee: &Self::Feature, baseline: &Self::FeatureValue) -> bool {
             &self[*testee] == baseline
         }
+        
+        fn value_of(&self, feature: &Self::Feature) -> Self::FeatureValue {
+            self[*feature]
+        }
     }
 
-    #[test]
-    fn test1() {
-        let data = [
+    fn simple_data() -> Vec<([bool; 2], String)> {
+        [
             ([true, true], "a"),
             ([true, false], "b"),
             ([false, true], "b"),
             ([false, false], "a"),
-        ]
-        .iter()
+        ].iter()
         .map(|(x, l)| (*x, l.to_string()))
-        .collect::<Vec<_>>();
+        .collect()
+    }
+
+    #[test]
+    fn simple_test() {
+        let data = simple_data();
         let tree = DecisionTree::train(&data);
         assert_eq!(tree.num_correct(&data), data.len());
         println!("{tree:?}");
+    }
+
+    #[test]
+    fn trail_test() {
+        let data = simple_data();
+        let tree = DecisionTree::train(&data);
+        for (example, _) in data.iter() {
+            let trail = tree.classification_trail(example);
+            println!("{example:?}; {trail:?}");
+        }
     }
 }
