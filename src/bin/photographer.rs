@@ -48,7 +48,7 @@ fn curses_loop(photos: &mut LabeledPhotoGallery) -> anyhow::Result<()> {
         );
         let frame = camera.frame()?;
         let img = frame.decode_image::<LumaFormat>()?;
-        menu.show_in_terminal(&window, header.as_str(), &img, taken);
+        menu.show_in_terminal(&window, header.as_str(), &img, taken, |_, _| None);
         if taken {
             taken = false;
         }

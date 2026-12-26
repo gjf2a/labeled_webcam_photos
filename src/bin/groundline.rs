@@ -42,7 +42,7 @@ fn curses_loop() -> anyhow::Result<()> {
         );
         let groundline = groundline(&image);
         let image = groundline_image(&groundline);
-        menu.show_in_terminal(&window, header.as_str(), &image, false);
+        menu.show_in_terminal(&window, header.as_str(), &image, false, |_, _| None);
 
         if let Some(k) = window.getch() {
             if k == Input::Character('q') {

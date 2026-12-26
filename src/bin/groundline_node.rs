@@ -50,7 +50,7 @@ fn curses_loop(robot_name: &str) -> anyhow::Result<()> {
         if let Some(mut image_buffer) = image.try_lock() {
             if let Some(image) = image_buffer.as_ref() {
                 frames += 1;
-                menu.show_in_terminal(&window, header.as_str(), &image, false);
+                menu.show_in_terminal(&window, header.as_str(), &image, false, |_, _| None);
                 *image_buffer = None;
             }
         }

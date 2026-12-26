@@ -39,7 +39,7 @@ fn curses_loop() -> anyhow::Result<()> {
             img.width(),
             img.height()
         );
-        menu.show_in_terminal(&window, header.as_str(), &img, false);
+        menu.show_in_terminal(&window, header.as_str(), &img, false, |_, _| None);
 
         if let Some(k) = window.getch() {
             if k == Input::Character('q') {

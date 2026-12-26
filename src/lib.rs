@@ -177,7 +177,7 @@ impl Example for RgbImage {
     fn feature_test(&self, testee: &Self::Feature, baseline: &Self::FeatureValue) -> bool {
         self.value_of(testee) <= *baseline
     }
-    
+
     fn value_of(&self, feature: &Self::Feature) -> Self::FeatureValue {
         self[(feature.0, feature.1)][feature.2]
     }
@@ -256,7 +256,14 @@ impl Menu {
         }
     }
 
-    pub fn show_in_terminal(&self, terminal: &Window, header: &str, img: &GrayImage, taken: bool) {
+    pub fn show_in_terminal<F: Fn(u32, u32) -> Option<char>>(
+        &self,
+        terminal: &Window,
+        header: &str,
+        img: &GrayImage,
+        taken: bool,
+        highlighter: F,
+    ) {
         let header_size = header.lines().count();
         terminal.clear();
         for (row, line) in header.lines().enumerate() {
@@ -271,19 +278,22 @@ impl Menu {
         }
 
         let (height, width) = terminal.get_max_yx();
-        let (scaled_width, scaled_height) = target_terminal_width_height(
-            img.width(),
-            img.height(),
-            width,
-            height - header_size as i32,
-        );
+        let wh = ImageTerminalScaling {
+            img_width: img.width(),
+            img_height: img.height(),
+            term_width: width,
+            term_height: height - header_size as i32,
+        };
+        let (scaled_width, scaled_height) = wh.target_terminal_width_height();
+
         let resized = resize(img, scaled_width, scaled_height, FilterType::Nearest);
         if taken {
             terminal.attron(A_REVERSE);
         }
         for (row, row_pixels) in resized.rows().enumerate() {
             for (col, pixel) in row_pixels.enumerate() {
-                let c = gray2char(pixel.0[0]);
+                let (hc, hr) = wh.image_coords_from(col, row);
+                let c = highlighter(hc, hr).unwrap_or(gray2char(pixel.0[0]));
                 terminal.mvaddch(
                     (row + header_size + self.choices.len()) as i32,
                     col as i32,
@@ -298,18 +308,29 @@ impl Menu {
 
 const ENCODINGS: [char; 10] = [' ', '.', ':', ';', '!', '?', '+', '*', '@', '#'];
 
-fn target_terminal_width_height(
-    img_width: u32,
-    img_height: u32,
-    term_width: i32,
-    term_height: i32,
-) -> (u32, u32) {
-    let term_height = term_height as u32;
-    let term_width = term_width as u32;
-    if term_width < term_height {
-        (term_width, term_height * img_height / img_width)
-    } else {
-        (term_width * img_width / img_height, term_height)
+pub struct ImageTerminalScaling {
+    pub img_width: u32,
+    pub img_height: u32,
+    pub term_width: i32,
+    pub term_height: i32,
+}
+
+impl ImageTerminalScaling {
+    pub fn target_terminal_width_height(&self) -> (u32, u32) {
+        let term_height = self.term_height as u32;
+        let term_width = self.term_width as u32;
+        if term_width < term_height {
+            (term_width, term_height * self.img_height / self.img_width)
+        } else {
+            (term_width * self.img_width / self.img_height, term_height)
+        }
+    }
+
+    pub fn image_coords_from(&self, term_col: usize, term_row: usize) -> (u32, u32) {
+        (
+            (term_col as u32) * self.img_width / (self.term_width as u32),
+            (term_row as u32) * self.img_height / (self.term_height as u32),
+        )
     }
 }
 

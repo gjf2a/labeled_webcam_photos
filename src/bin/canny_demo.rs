@@ -59,7 +59,7 @@ fn curses_loop(low_threshold: f32, high_threshold: f32) -> anyhow::Result<()> {
             FilterType::Nearest,
         );
         let edges = canny(&image, low_threshold, high_threshold);
-        menu.show_in_terminal(&window, header.as_str(), &edges, false);
+        menu.show_in_terminal(&window, header.as_str(), &edges, false, |_, _| None);
 
         if let Some(k) = window.getch() {
             if k == Input::Character('q') {
