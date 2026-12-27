@@ -1,5 +1,8 @@
 use std::{
-    cmp::{max, min}, collections::{HashMap, HashSet}, fmt::Debug, hash::Hash,
+    cmp::{max, min},
+    collections::{HashMap, HashSet},
+    fmt::Debug,
+    hash::Hash,
 };
 
 use hash_histogram::HashHistogram;
@@ -90,7 +93,9 @@ impl<X: Example> DecisionTree<X> {
     fn size_help(&self, node: usize) -> usize {
         match self.nodes[node] {
             TreeNode::Leaf(_) => 1,
-            TreeNode::Interior(_, _, left, right) => 1 + self.size_help(left) + self.size_help(right),
+            TreeNode::Interior(_, _, left, right) => {
+                1 + self.size_help(left) + self.size_help(right)
+            }
         }
     }
 
