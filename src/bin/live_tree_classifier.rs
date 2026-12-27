@@ -44,8 +44,11 @@ fn curses_loop(tree: DecisionTree<RgbImage>) -> anyhow::Result<()> {
         let label = label.split('/').skip(1).next().unwrap();
         let trail = transform.map_or(HashSet::new(), |transform: ImageTerminalTransform | trail.iter().map(|((x, y, _), _)| transform.term_coords_from(*x, *y)).collect::<HashSet<_>>());
         let curses_img = frame.decode_image::<LumaFormat>()?;
+        let (min_height, max_height) = tree.min_max_height();
+        let size = tree.size();
         let header = format!(
-            "Tree category: {label}\nType `q` to exit\nimage width: {} height: {}\nterminal rows: {wrows} cols: {wcols}\n{fps:.2} fps;\n",
+            "Tree category: {label}\nnodes: {size} height: min: {min_height} max: {max_height} trail size: {}\nType `q` to exit\nimage width: {} height: {}\nterminal rows: {wrows} cols: {wcols}\n{fps:.2} fps;\n",
+            trail.len(),
             curses_img.width(),
             curses_img.height()
         );
